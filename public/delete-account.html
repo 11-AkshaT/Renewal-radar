@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Renewal Radar Delete Account</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+        background: #f7f5ee;
+        color: #1f1d17;
+      }
+      .wrap {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 28px 16px 56px;
+      }
+      .card {
+        background: #fffdf6;
+        border: 1px solid #d8d0c0;
+        border-radius: 14px;
+        padding: 18px;
+      }
+      h1 {
+        margin: 0 0 8px;
+      }
+      p {
+        line-height: 1.55;
+      }
+      .btn {
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 14px;
+        background: #b42318;
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn:disabled {
+        opacity: 0.6;
+      }
+      .status {
+        margin-top: 10px;
+        font-size: 14px;
+      }
+      .ok {
+        color: #146c5b;
+      }
+      .error {
+        color: #b42318;
+      }
+      a {
+        color: #1e4f79;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <h1>Delete Account Data</h1>
+      <section class="card">
+        <p>
+          This permanently removes your stored subscriptions, sync logs, reminder logs, and current
+          local session.
+        </p>
+        <p>You can reconnect Gmail later, but deleted data cannot be recovered.</p>
+        <button id="deleteBtn" class="btn">Delete My Data</button>
+        <p id="status" class="status"></p>
+        <p><a href="/">Back to app</a></p>
+      </section>
+    </main>
+
+    <script>
+      const deleteBtn = document.getElementById("deleteBtn");
+      const status = document.getElementById("status");
+
+      function setStatus(message, type) {
+        status.textContent = message;
+        status.className = `status ${type || ""}`.trim();
+      }
+
+      deleteBtn.addEventListener("click", async () => {
+        const confirmed = window.confirm(
+          "Delete all Renewal Radar data for this account? This cannot be undone.",
+        );
+        if (!confirmed) return;
+
+        deleteBtn.disabled = true;
+        setStatus("Deleting account data...", "");
+
+        try {
+          const response = await fetch("/api/account/delete", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+          });
+          const text = await response.text();
+          let payload = {};
+          try {
+            payload = text ? JSON.parse(text) : {};
+          } catch (_error) {
+            payload = {};
+          }
+
+          if (!response.ok) {
+            throw new Error(payload.error || text || `HTTP ${response.status}`);
+          }
+
+          setStatus("Account data deleted. You are now disconnected.", "ok");
+        } catch (error) {
+          setStatus(`Delete failed: ${error.message}`, "error");
+          deleteBtn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Renewal Radar</title>
+    <style>
+      :root {
+        --bg: #f4f2ea;
+        --ink: #1f1d17;
+        --card: #fffdf6;
+        --line: #d8d0c0;
+        --accent: #146c5b;
+        --secondary: #293241;
+        --warn: #985500;
+        --high: #b42318;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at 8% 8%, #fbead4 0, transparent 35%),
+          radial-gradient(circle at 90% 12%, #d8ece4 0, transparent 30%),
+          var(--bg);
+      }
+      .wrap {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 28px 18px 60px;
+      }
+      h1 {
+        font-size: 34px;
+        line-height: 1.08;
+        margin: 0 0 6px;
+        letter-spacing: 0.2px;
+      }
+      .sub {
+        margin: 0 0 20px;
+        opacity: 0.82;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 16px;
+        box-shadow: 0 8px 20px rgba(35, 30, 10, 0.05);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 10px;
+        align-items: center;
+      }
+      button {
+        border: 0;
+        background: var(--accent);
+        color: #fff;
+        padding: 10px 14px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button.secondary {
+        background: var(--secondary);
+      }
+      button.light {
+        background: #667085;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 10px;
+        margin: 16px 0;
+      }
+      .metric {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px;
+      }
+      .metric b {
+        display: block;
+        font-size: 20px;
+        line-height: 1.2;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 12px;
+      }
+      th,
+      td {
+        text-align: left;
+        border-bottom: 1px solid var(--line);
+        padding: 9px 4px;
+        font-size: 13px;
+      }
+      .chip {
+        border-radius: 999px;
+        padding: 3px 8px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .low {
+        background: #d9efe9;
+        color: #14594c;
+      }
+      .medium {
+        background: #ffe6c5;
+        color: var(--warn);
+      }
+      .high {
+        background: #fee4e2;
+        color: var(--high);
+      }
+      .muted {
+        opacity: 0.68;
+        font-size: 12px;
+      }
+      .status {
+        margin-top: 8px;
+        font-size: 13px;
+      }
+      .status.error {
+        color: var(--high);
+      }
+      .status.ok {
+        color: #14594c;
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+      .footer {
+        margin-top: 18px;
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .footer a {
+        color: var(--secondary);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <h1>Renewal Radar</h1>
+      <p class="sub">Connect Gmail, auto-detect subscription renewals, and track upcoming charges by currency.</p>
+
+      <section class="card">
+        <h3 style="margin: 0">Gmail Connection</h3>
+        <p id="authInfo" class="muted">Checking account connection...</p>
+        <div class="row">
+          <button id="connectBtn">Connect Gmail</button>
+          <button id="syncBtn" class="secondary" disabled>Sync Renewal Emails</button>
+          <button id="refreshBtn" class="light">Refresh Dashboard</button>
+          <button id="disconnectBtn" class="light" disabled>Disconnect</button>
+        </div>
+        <p id="syncStatus" class="status muted"></p>
+      </section>
+
+      <section class="metrics" id="metrics"></section>
+
+      <section class="card">
+        <h3 style="margin: 0 0 8px">Upcoming Alerts</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Vendor</th>
+              <th>Date</th>
+              <th>In</th>
+              <th>Amount</th>
+              <th>Urgency</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="alertsBody"></tbody>
+        </table>
+      </section>
+
+      <footer class="footer">
+        <a href="/privacy.html">Privacy</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/support.html">Support</a>
+        <a href="/delete-account.html">Delete Account</a>
+      </footer>
+    </main>
+
+    <script>
+      const authInfo = document.getElementById("authInfo");
+      const connectBtn = document.getElementById("connectBtn");
+      const syncBtn = document.getElementById("syncBtn");
+      const refreshBtn = document.getElementById("refreshBtn");
+      const disconnectBtn = document.getElementById("disconnectBtn");
+      const syncStatus = document.getElementById("syncStatus");
+      const metrics = document.getElementById("metrics");
+      const alertsBody = document.getElementById("alertsBody");
+
+      async function jsonFetch(url, options) {
+        const response = await fetch(url, options);
+        const text = await response.text();
+        let data = {};
+
+        if (text) {
+          try {
+            data = JSON.parse(text);
+          } catch (_error) {
+            data = { raw: text };
+          }
+        }
+
+        if (!response.ok) {
+          throw new Error(data.error || text || `HTTP ${response.status}`);
+        }
+
+        return data;
+      }
+
+      function formatMoney(amount, currencyCode) {
+        if (typeof amount !== "number") return "-";
+        if (!currencyCode) return amount.toFixed(2);
+
+        try {
+          return new Intl.NumberFormat(undefined, {
+            style: "currency",
+            currency: currencyCode,
+            maximumFractionDigits: 2,
+          }).format(amount);
+        } catch (_error) {
+          return `${currencyCode} ${amount.toFixed(2)}`;
+        }
+      }
+
+      function renderCurrencyMap(currencyMap) {
+        const entries = Object.entries(currencyMap || {});
+        if (!entries.length) return "-";
+        return entries.map(([currencyCode, amount]) => formatMoney(amount, currencyCode)).join(" • ");
+      }
+
+      function renderMetrics(summary) {
+        const cards = [
+          ["Tracked", summary.totalTracked || 0],
+          ["Upcoming (30d)", summary.upcomingInWindow || 0],
+          ["In 3 days", summary.upcomingIn3Days || 0],
+          ["In 7 days", summary.upcomingIn7Days || 0],
+          ["Monthly exposure", renderCurrencyMap(summary.monthlyByCurrency)],
+          ["Yearly exposure", renderCurrencyMap(summary.yearlyByCurrency)],
+        ];
+
+        metrics.innerHTML = cards
+          .map(
+            ([label, value]) =>
+              `<article class="metric"><span class="muted">${label}</span><b>${value}</b></article>`,
+          )
+          .join("");
+      }
+
+      function renderAlerts(alerts) {
+        if (!alerts.length) {
+          alertsBody.innerHTML = `<tr><td colspan="6" class="muted">No renewals in the selected window.</td></tr>`;
+          return;
+        }
+
+        alertsBody.innerHTML = alerts
+          .map((item) => {
+            const urgencyClass = item.urgency || "low";
+            const action = item.cancelUrl
+              ? `<a href="${item.cancelUrl}" target="_blank" rel="noreferrer">Manage</a>`
+              : `<span class="muted">No link</span>`;
+
+            const amountLabel = formatMoney(item.amount, item.currency);
+            const shownAmount = item.amountInferred ? `~ ${amountLabel}` : amountLabel;
+
+            return `
+            <tr>
+              <td>${item.vendor || "Unknown"}</td>
+              <td>${item.renewalDate || "-"}</td>
+              <td>${item.daysUntil ?? "-"} days</td>
+              <td>${shownAmount}</td>
+              <td><span class="chip ${urgencyClass}">${urgencyClass}</span></td>
+              <td>${action}</td>
+            </tr>
+          `;
+          })
+          .join("");
+      }
+
+      function setStatus(message, type = "muted") {
+        syncStatus.textContent = message || "";
+        syncStatus.className = `status ${type}`;
+      }
+
+      function renderAuthStatus(status) {
+        if (!status.oauthConfigured) {
+          authInfo.innerHTML =
+            `Google OAuth is not configured. Add <span class="mono">GOOGLE_CLIENT_ID</span>, <span class="mono">GOOGLE_CLIENT_SECRET</span>, and <span class="mono">GOOGLE_REDIRECT_URI</span> in your environment.`;
+          connectBtn.disabled = true;
+          syncBtn.disabled = true;
+          disconnectBtn.disabled = true;
+          return;
+        }
+
+        if (!status.connected) {
+          authInfo.textContent = "Gmail is not connected yet.";
+          connectBtn.disabled = false;
+          syncBtn.disabled = true;
+          disconnectBtn.disabled = true;
+          return;
+        }
+
+        const emailText = status.email ? `Connected: ${status.email}` : "Connected to Gmail";
+        const syncText = status.lastGmailSyncAt ? ` | Last sync: ${new Date(status.lastGmailSyncAt).toLocaleString()}` : "";
+        authInfo.textContent = `${emailText}${syncText}`;
+        connectBtn.disabled = true;
+        syncBtn.disabled = false;
+        disconnectBtn.disabled = false;
+      }
+
+      async function refreshAll() {
+        const [auth, subs, digest] = await Promise.all([
+          jsonFetch("/api/auth/status"),
+          jsonFetch("/api/subscriptions"),
+          jsonFetch("/api/digest?days=30"),
+        ]);
+
+        renderAuthStatus(auth);
+        renderMetrics(subs.summary || {});
+        renderAlerts(digest.alerts || []);
+      }
+
+      connectBtn.addEventListener("click", () => {
+        window.location.href = "/auth/google/start";
+      });
+
+      syncBtn.addEventListener("click", async () => {
+        setStatus("Syncing Gmail...", "muted");
+
+        try {
+          const data = await jsonFetch("/api/gmail/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ maxResults: 60, daysBack: 180 }),
+          });
+
+          setStatus(
+            `Sync complete: scanned ${data.scanned}, detected ${data.detected}, added ${data.saved}.`,
+            "ok",
+          );
+          await refreshAll();
+        } catch (error) {
+          setStatus(`Sync failed: ${error.message}`, "error");
+        }
+      });
+
+      disconnectBtn.addEventListener("click", async () => {
+        try {
+          await jsonFetch("/api/auth/disconnect", { method: "POST" });
+          setStatus("Disconnected Gmail account.", "ok");
+          await refreshAll();
+        } catch (error) {
+          setStatus(`Disconnect failed: ${error.message}`, "error");
+        }
+      });
+
+      refreshBtn.addEventListener("click", async () => {
+        try {
+          setStatus("Refreshing dashboard...", "muted");
+          await refreshAll();
+          setStatus("Dashboard refreshed.", "ok");
+        } catch (error) {
+          setStatus(`Refresh failed: ${error.message}`, "error");
+        }
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("gmail") === "connected") {
+        setStatus("Gmail connected. Click Sync Renewal Emails.", "ok");
+        history.replaceState({}, "", "/");
+      }
+
+      refreshAll().catch((error) => {
+        setStatus(`Initial load failed: ${error.message}`, "error");
+      });
+    </script>
+  </body>
+</html>
